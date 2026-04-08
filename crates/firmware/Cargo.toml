@@ -18,6 +18,8 @@ rp235x-hal = { git = "https://github.com/rp-rs/rp-hal", version = "0.4.0", featu
     "critical-section-impl",
     "rt",
 ] }
+usb-device = "0.3.2"
+usbd-serial = "0.2.2"
 
 [lints]
 workspace = true

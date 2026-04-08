@@ -2,13 +2,15 @@
 
 `rp_cli` is a command-driven embedded runtime for the RP2350.
 
-This repository is currently in workspace bring-up. It is intentionally limited to:
+This repository currently provides the platform bring-up plus the first USB CDC
+console transport for the RP2350:
 
-- `crates/firmware`: RP2350 firmware for board bring-up and LED blink validation
+- `crates/firmware`: RP2350 firmware with LED blink plus a USB CDC console prompt
 - `crates/cli`: host-buildable scaffold for the future platform-agnostic command runtime
 
 The current goal is to prove the workspace structure, RP2350 toolchain, linker
-configuration, flash workflow, and predictable LED blink behavior on hardware.
+configuration, flash workflow, USB CDC enumeration, prompt behavior, and
+predictable reconnect handling on hardware.
 
 ## Repository Layout
 
@@ -35,6 +37,7 @@ rustup target add riscv32imac-unknown-none-elf
 ```
 
 - `picotool` available on `PATH`
+- A standard host serial terminal such as `screen`, `minicom`, or `picocom`
 - A supported RP2350 board connected and ready for the expected flashing flow
 
 ## Confirm Workspace Members
@@ -93,23 +96,85 @@ Expected runner behavior:
 picotool load -u -v -x -t elf <firmware-elf>
 ```
 
-## Verify Bring-Up
+## Detect the USB CDC Device
 
-After flashing:
+After flashing and boot:
+
+```bash
+ls /dev/ttyACM*
+```
+
+or on systems that expose `cu.*` serial devices:
+
+```bash
+ls /dev/cu.*
+```
+
+Expected:
+
+- A USB CDC serial device appears for the board
+- If no device appears, USB enumeration is not working
+
+## Open the Console
+
+Preferred alias:
+
+```bash
+cargo firmware-console
+```
+
+Override the serial device if needed:
+
+```bash
+RP_CLI_TTY=/dev/ttyACM1 cargo firmware-console
+```
+
+Equivalent explicit command using `picocom`:
+
+```bash
+picocom --echo -b 115200 /dev/ttyACM0
+```
+
+Alternative using `screen`:
+
+```bash
+screen /dev/ttyACM0 115200
+```
+
+Expected:
+
+- Opening the terminal presents the `rp>` prompt
+- The device remains responsive while the LED continues blinking
+
+## Verify Console Behavior
+
+Type a complete line and press Enter.
+
+Expected:
+
+- The firmware remains responsive
+- The console returns a deterministic placeholder response because parser,
+  registry, dispatch, and real built-in commands are not implemented yet
+- The `rp>` prompt returns for the next line
+
+Close the terminal session and reopen it.
+
+Expected:
 
 - The device should boot the newly flashed firmware
 - The board LED should blink in a visible, repeatable pattern
+- The console should return to a usable `rp>` prompt without reflashing
+- If the terminal disconnects, the device should continue running
 
 ## Intentionally Deferred
 
-The following are out of scope for this workspace bring-up feature:
+The following remain out of scope for the current USB CDC bring-up feature:
 
-- `usb-cdc-console`
 - `cli-core`
 - `builtin-commands`
 - CLI parser
+- Command registry
 - Command dispatch
-- Command trait
-- USB CDC
-- Serial console
-- Command implementations
+- Real command execution
+- `help` and other built-in commands
+- Additional transports such as UART
