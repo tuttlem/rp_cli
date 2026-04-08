@@ -97,6 +97,20 @@ Expected runner behavior:
 picotool load -u -v -x -t elf <firmware-elf>
 ```
 
+## Continuous Integration And Releases
+
+GitHub Actions now builds the project automatically:
+
+- pushes and pull requests run host CLI tests plus the RP2350 firmware build
+- pushing a tag that matches `v*` creates a GitHub Release and uploads the release firmware ELF plus a SHA-256 file
+
+Example release tag:
+
+```bash
+git tag v0.1.0
+git push origin master --tags
+```
+
 ## Detect the USB CDC Device
 
 After flashing and boot:

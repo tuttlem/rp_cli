@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  firmware-release:
+    name: Publish Firmware Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust with firmware target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: riscv32imac-unknown-none-elf
+
+      - name: Build release firmware
+        run: cargo build -p firmware --release --target riscv32imac-unknown-none-elf
+
+      - name: Package release assets
+        run: |
+          mkdir -p dist
+          cp target/riscv32imac-unknown-none-elf/release/firmware dist/rp_cli-${GITHUB_REF_NAME}-riscv32imac-unknown-none-elf.elf
+          sha256sum dist/rp_cli-${GITHUB_REF_NAME}-riscv32imac-unknown-none-elf.elf > dist/rp_cli-${GITHUB_REF_NAME}-riscv32imac-unknown-none-elf.elf.sha256
+
+      - name: Publish GitHub release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            dist/rp_cli-${GITHUB_REF_NAME}-riscv32imac-unknown-none-elf.elf \
+            dist/rp_cli-${GITHUB_REF_NAME}-riscv32imac-unknown-none-elf.elf.sha256 \
+            --generate-notes \
+            --title "${GITHUB_REF_NAME}"
