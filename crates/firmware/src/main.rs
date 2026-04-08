@@ -1,6 +1,7 @@
 #![no_std]
 #![no_main]
 
+use cli::{LedService, LedState, SystemStatus};
 use embedded_hal::digital::OutputPin;
 use panic_halt as _;
 use rp235x_hal as hal;
@@ -15,7 +16,54 @@ use crate::usb_console::UsbConsole;
 pub static IMAGE_DEF: hal::block::ImageDef = hal::block::ImageDef::secure_exe();
 
 const XTAL_FREQ_HZ: u32 = 12_000_000;
-const BLINK_DELAY_US: u64 = 500_000;
+const RUNTIME_NAME: &str = "rp_cli";
+const TRANSPORT_NAME: &str = "usb-cdc";
+
+struct BoardLed<P>
+where
+    P: OutputPin,
+{
+    pin: P,
+    state: LedState,
+}
+
+impl<P> BoardLed<P>
+where
+    P: OutputPin,
+{
+    fn new(mut pin: P) -> Result<Self, P::Error> {
+        pin.set_low()?;
+
+        Ok(Self {
+            pin,
+            state: LedState::Off,
+        })
+    }
+}
+
+impl<P> LedService for BoardLed<P>
+where
+    P: OutputPin,
+{
+    fn state(&self) -> Result<LedState, &'static str> {
+        Ok(self.state)
+    }
+
+    fn set_state(&mut self, state: LedState) -> Result<(), &'static str> {
+        let result = match state {
+            LedState::Off => self.pin.set_low(),
+            LedState::On => self.pin.set_high(),
+        };
+
+        match result {
+            Ok(()) => {
+                self.state = state;
+                Ok(())
+            }
+            Err(_) => Err("led hardware unavailable"),
+        }
+    }
+}
 
 #[hal::entry]
 fn main() -> ! {
@@ -35,7 +83,6 @@ fn main() -> ! {
     )
     .unwrap_or_else(|_| halt());
 
-    let timer = hal::Timer::new_timer0(pac.TIMER0, &mut pac.RESETS, &clocks);
     let sio = hal::Sio::new(pac.SIO);
     let pins = hal::gpio::Pins::new(
         pac.IO_BANK0,
@@ -56,23 +103,11 @@ fn main() -> ! {
         halt();
     };
 
-    let mut led = pins.gpio25.into_push_pull_output();
-    let mut led_is_on = false;
-    let mut next_blink_tick = timer.get_counter().ticks() + BLINK_DELAY_US;
+    let mut led = BoardLed::new(pins.gpio25.into_push_pull_output()).unwrap_or_else(|_| halt());
+    let system_status = SystemStatus::new(RUNTIME_NAME, TRANSPORT_NAME);
+    console.attach_command_context(system_status, &mut led);
 
     loop {
-        let now = timer.get_counter().ticks();
-
-        if now >= next_blink_tick {
-            led_is_on = !led_is_on;
-            if led_is_on {
-                let _ = led.set_high();
-            } else {
-                let _ = led.set_low();
-            }
-            next_blink_tick = now + BLINK_DELAY_US;
-        }
-
         console.poll();
     }
 }

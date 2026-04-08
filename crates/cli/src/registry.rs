@@ -1,6 +1,7 @@
-use crate::result::CommandResult;
+use crate::{context::CommandContext, result::CommandResult};
 
-pub type CommandExecutor = fn(&[&str], &[CommandDefinition]) -> CommandResult;
+pub type CommandExecutor =
+    fn(&[&str], &[CommandDefinition], &mut CommandContext<'_>) -> CommandResult;
 
 #[derive(Copy, Clone)]
 pub struct CommandDefinition {
@@ -37,8 +38,13 @@ impl CommandDefinition {
         self.usage
     }
 
-    pub fn execute(&self, arguments: &[&str], definitions: &[CommandDefinition]) -> CommandResult {
-        (self.executor)(arguments, definitions)
+    pub fn execute(
+        &self,
+        arguments: &[&str],
+        definitions: &[CommandDefinition],
+        context: &mut CommandContext<'_>,
+    ) -> CommandResult {
+        (self.executor)(arguments, definitions, context)
     }
 }
 

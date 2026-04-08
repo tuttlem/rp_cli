@@ -1,21 +1,21 @@
-use cli::{CommandRegistry, VALIDATION_COMMANDS};
+use cli::{BUILTIN_COMMANDS, CommandRegistry};
 
 #[test]
 fn registry_finds_registered_commands() {
-    let registry = CommandRegistry::new(&VALIDATION_COMMANDS);
+    let registry = CommandRegistry::new(&BUILTIN_COMMANDS);
 
-    let ping = registry.find("ping");
+    let help = registry.find("help");
 
-    assert!(ping.is_some());
+    assert!(help.is_some());
     assert_eq!(
-        ping.map(|command| command.help_text()),
-        Some("Return a validation response")
+        help.map(|command| command.help_text()),
+        Some("List available commands")
     );
 }
 
 #[test]
 fn registry_returns_none_for_unknown_commands() {
-    let registry = CommandRegistry::new(&VALIDATION_COMMANDS);
+    let registry = CommandRegistry::new(&BUILTIN_COMMANDS);
 
     assert!(registry.find("missing").is_none());
 }

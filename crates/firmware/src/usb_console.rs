@@ -1,4 +1,4 @@
-use cli::{CliRuntime, VALIDATION_COMMANDS};
+use cli::{BUILTIN_COMMANDS, CliRuntime, CommandContext, LedService, SystemStatus};
 use usb_device::{
     UsbError,
     bus::{UsbBus, UsbBusAllocator},
@@ -25,7 +25,7 @@ enum SessionState {
 pub struct UsbConsole<'a, B: UsbBus> {
     usb_dev: UsbDevice<'a, B>,
     serial: SerialPort<'a, B>,
-    runtime: CliRuntime<'static>,
+    runtime: Option<CliRuntime<'static, 'a>>,
     state: SessionState,
     prompt_pending: bool,
     saw_cr: bool,
@@ -55,7 +55,7 @@ impl<'a, B: UsbBus> UsbConsole<'a, B> {
         Some(Self {
             usb_dev,
             serial,
-            runtime: CliRuntime::new(&VALIDATION_COMMANDS),
+            runtime: None,
             state: SessionState::Disconnected,
             prompt_pending: true,
             saw_cr: false,
@@ -67,6 +67,17 @@ impl<'a, B: UsbBus> UsbConsole<'a, B> {
             tx_len: 0,
             tx_offset: 0,
         })
+    }
+
+    pub fn attach_command_context(
+        &mut self,
+        system_status: SystemStatus,
+        led_service: &'a mut dyn LedService,
+    ) {
+        self.runtime = Some(CliRuntime::new(
+            &BUILTIN_COMMANDS,
+            CommandContext::new(system_status, led_service),
+        ));
     }
 
     pub fn poll(&mut self) {
@@ -197,7 +208,12 @@ impl<'a, B: UsbBus> UsbConsole<'a, B> {
             return;
         };
 
-        if let Some(output) = self.runtime.handle_line(line) {
+        let Some(runtime) = self.runtime.as_mut() else {
+            self.queue_bytes(b"err: command runtime unavailable");
+            return;
+        };
+
+        if let Some(output) = runtime.handle_line(line) {
             self.queue_bytes(output.as_bytes());
         }
     }

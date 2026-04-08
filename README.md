@@ -5,12 +5,12 @@
 This repository currently provides the platform bring-up, the first USB CDC
 console transport, and the initial CLI runtime core for the RP2350:
 
-- `crates/firmware`: RP2350 firmware with LED blink plus a USB CDC console prompt
-- `crates/cli`: host-buildable command runtime core with parser, registry, and dispatch boundaries
+- `crates/firmware`: RP2350 firmware with a USB CDC console prompt and command-controlled board LED
+- `crates/cli`: `no_std` command runtime core with parser, registry, builtin commands, and dispatch boundaries
 
 The current goal is to prove the workspace structure, RP2350 toolchain, linker
 configuration, flash workflow, USB CDC enumeration, prompt behavior,
-deterministic command-runtime behavior, and predictable reconnect handling on
+deterministic builtin-command behavior, and predictable reconnect handling on
 hardware.
 
 ## Repository Layout
@@ -145,29 +145,11 @@ screen /dev/ttyACM0 115200
 Expected:
 
 - Opening the terminal presents the `rp>` prompt
-- The device remains responsive while the LED continues blinking
+- The device remains responsive while the LED waits for command-driven state changes
 
 ## Verify Console Behavior
 
 Type a complete line and press Enter.
-
-Try:
-
-```text
-ping
-```
-
-Expected:
-
-- The firmware remains responsive
-- The console returns:
-
-```text
-ok
-pong
-```
-
-- The `rp>` prompt returns for the next line
 
 Try:
 
@@ -177,11 +159,46 @@ help
 
 Expected:
 
-- The console lists the currently registered validation commands
-- The output still begins with `ok`
+- The console lists the builtin commands
+- The output begins with `ok`
 - The `rp>` prompt returns for the next line
 
-Try an unknown command such as:
+Try:
+
+```text
+sys
+```
+
+Expected:
+
+- The console returns:
+
+```text
+ok
+runtime: rp_cli
+transport: usb-cdc
+led: off
+```
+
+- Field order remains stable across repeated runs
+
+Try:
+
+```text
+led status
+led on
+led status
+led off
+led status
+```
+
+Expected:
+
+- `led status` returns `ok` plus `on` or `off`
+- `led on` and `led off` return `ok`
+- The physical board LED matches the reported state
+
+Try an invalid command such as:
 
 ```text
 missing
@@ -197,14 +214,13 @@ Close the terminal session and reopen it.
 Expected:
 
 - The device should boot the newly flashed firmware
-- The board LED should blink in a visible, repeatable pattern
 - The console should return to a usable `rp>` prompt without reflashing
 - If the terminal disconnects, the device should continue running
 
 ## Intentionally Deferred
 
-The following remain out of scope for the current USB CDC bring-up feature:
+The following remain out of scope for the current builtin-command feature:
 
-- `builtin-commands`
-- Broad operational command inventory beyond the validation runtime commands
+- Interactive line editing or backspace semantics
+- Broad operational command inventory beyond `help`, `sys`, and `led`
 - Additional transports such as UART

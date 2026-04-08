@@ -1,18 +1,20 @@
 use crate::{
+    context::CommandContext,
     parser::{ParseError, ParsedCommandLine},
     registry::{CommandDefinition, CommandRegistry},
     result::FormattedOutput,
 };
 
-#[derive(Copy, Clone)]
-pub struct CliRuntime<'a> {
+pub struct CliRuntime<'a, 'ctx> {
     registry: CommandRegistry<'a>,
+    context: CommandContext<'ctx>,
 }
 
-impl<'a> CliRuntime<'a> {
-    pub const fn new(definitions: &'a [CommandDefinition]) -> Self {
+impl<'a, 'ctx> CliRuntime<'a, 'ctx> {
+    pub const fn new(definitions: &'a [CommandDefinition], context: CommandContext<'ctx>) -> Self {
         Self {
             registry: CommandRegistry::new(definitions),
+            context,
         }
     }
 
@@ -20,7 +22,7 @@ impl<'a> CliRuntime<'a> {
         self.registry
     }
 
-    pub fn handle_line(&self, line: &str) -> Option<FormattedOutput> {
+    pub fn handle_line(&mut self, line: &str) -> Option<FormattedOutput> {
         let parsed = match ParsedCommandLine::parse(line) {
             Ok(parsed) => parsed,
             Err(ParseError::TooManyTokens) => {
@@ -45,7 +47,11 @@ impl<'a> CliRuntime<'a> {
 
         Some(
             definition
-                .execute(parsed.arguments(), self.registry.definitions())
+                .execute(
+                    parsed.arguments(),
+                    self.registry.definitions(),
+                    &mut self.context,
+                )
                 .format(),
         )
     }
