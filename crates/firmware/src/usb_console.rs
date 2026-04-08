@@ -1,3 +1,4 @@
+use cli::{CliRuntime, VALIDATION_COMMANDS};
 use usb_device::{
     UsbError,
     bus::{UsbBus, UsbBusAllocator},
@@ -10,8 +11,9 @@ const LINE_BUFFER_CAPACITY: usize = 128;
 const TX_BUFFER_CAPACITY: usize = 512;
 
 const PROMPT: &[u8] = b"rp> ";
-const PLACEHOLDER_RESPONSE: &[u8] = b"err: command runtime not available\r\nrp> ";
-const LINE_TOO_LONG_RESPONSE: &[u8] = b"err: input line too long\r\nrp> ";
+const OUTPUT_TERMINATOR: &[u8] = b"\r\n";
+const LINE_TOO_LONG_RESPONSE: &[u8] = b"err: input line too long";
+const INVALID_UTF8_RESPONSE: &[u8] = b"err: input must be utf-8";
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum SessionState {
@@ -23,6 +25,7 @@ enum SessionState {
 pub struct UsbConsole<'a, B: UsbBus> {
     usb_dev: UsbDevice<'a, B>,
     serial: SerialPort<'a, B>,
+    runtime: CliRuntime<'static>,
     state: SessionState,
     prompt_pending: bool,
     saw_cr: bool,
@@ -52,6 +55,7 @@ impl<'a, B: UsbBus> UsbConsole<'a, B> {
         Some(Self {
             usb_dev,
             serial,
+            runtime: CliRuntime::new(&VALIDATION_COMMANDS),
             state: SessionState::Disconnected,
             prompt_pending: true,
             saw_cr: false,
@@ -74,6 +78,12 @@ impl<'a, B: UsbBus> UsbConsole<'a, B> {
         self.flush_tx();
 
         if self.state != SessionState::Ready {
+            return;
+        }
+
+        // Keep the transport half-duplex at the line level: finish writing the
+        // current response and prompt before accepting the next command line.
+        if !self.tx_is_empty() {
             return;
         }
 
@@ -163,13 +173,33 @@ impl<'a, B: UsbBus> UsbConsole<'a, B> {
     fn finish_line(&mut self) {
         if self.line_overflowed {
             self.queue_bytes(LINE_TOO_LONG_RESPONSE);
-        } else if self.line_len == 0 {
-            self.queue_bytes(PROMPT);
         } else {
-            self.queue_bytes(PLACEHOLDER_RESPONSE);
+            self.queue_runtime_output();
         }
 
+        if self.line_len == 0 {
+            self.queue_bytes(PROMPT);
+        } else {
+            self.queue_bytes(OUTPUT_TERMINATOR);
+            self.queue_bytes(PROMPT);
+        }
         self.clear_line();
+    }
+
+    fn queue_runtime_output(&mut self) {
+        if self.line_len == 0 {
+            return;
+        }
+
+        let line_bytes = &self.line_buffer[..self.line_len];
+        let Ok(line) = core::str::from_utf8(line_bytes) else {
+            self.queue_bytes(INVALID_UTF8_RESPONSE);
+            return;
+        };
+
+        if let Some(output) = self.runtime.handle_line(line) {
+            self.queue_bytes(output.as_bytes());
+        }
     }
 
     fn queue_bytes(&mut self, bytes: &[u8]) {

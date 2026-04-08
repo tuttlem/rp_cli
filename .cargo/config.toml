@@ -1,7 +1,7 @@
 [alias]
 firmware-build = "build -p firmware --target riscv32imac-unknown-none-elf"
 firmware-run = "run -p firmware --target riscv32imac-unknown-none-elf"
-firmware-console = "!sh -lc 'picocom --echo -b 115200 \"${RP_CLI_TTY:-/dev/ttyACM0}\"'"
+firmware-console = "run -p cli --bin firmware_console --"
 
 [target.riscv32imac-unknown-none-elf]
 rustflags = [

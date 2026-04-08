@@ -92,6 +92,9 @@ checksum = "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801"
 [[package]]
 name = "cli"
 version = "0.1.0"
+dependencies = [
+ "heapless",
+]
 
 [[package]]
 name = "codespan-reporting"
@@ -251,6 +254,7 @@ checksum = "877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f"
 name = "firmware"
 version = "0.1.0"
 dependencies = [
+ "cli",
  "embedded-hal 1.0.0",
  "panic-halt",
  "rp-binary-info 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",

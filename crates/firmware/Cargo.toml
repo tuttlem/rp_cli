@@ -10,6 +10,7 @@ test = false
 bench = false
 
 [dependencies]
+cli = { path = "../cli" }
 embedded-hal = "1.0.0"
 panic-halt = "1.0.0"
 rp-binary-info = "0.1.0"

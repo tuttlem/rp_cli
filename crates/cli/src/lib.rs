@@ -1,8 +1,13 @@
-//! Platform-agnostic command runtime scaffold.
-//!
-//! Parser, command traits, and dispatch are intentionally deferred.
+#![no_std]
 
-/// Placeholder API to keep the crate non-empty during workspace bring-up.
-pub fn crate_ready() -> bool {
-    true
-}
+pub mod commands;
+pub mod parser;
+pub mod registry;
+pub mod result;
+pub mod runtime;
+
+pub use commands::VALIDATION_COMMANDS;
+pub use parser::{ParseError, ParsedCommandLine};
+pub use registry::{CommandDefinition, CommandRegistry};
+pub use result::{CommandResult, CommandStatus, FormattedOutput};
+pub use runtime::CliRuntime;

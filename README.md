@@ -2,15 +2,16 @@
 
 `rp_cli` is a command-driven embedded runtime for the RP2350.
 
-This repository currently provides the platform bring-up plus the first USB CDC
-console transport for the RP2350:
+This repository currently provides the platform bring-up, the first USB CDC
+console transport, and the initial CLI runtime core for the RP2350:
 
 - `crates/firmware`: RP2350 firmware with LED blink plus a USB CDC console prompt
-- `crates/cli`: host-buildable scaffold for the future platform-agnostic command runtime
+- `crates/cli`: host-buildable command runtime core with parser, registry, and dispatch boundaries
 
 The current goal is to prove the workspace structure, RP2350 toolchain, linker
-configuration, flash workflow, USB CDC enumeration, prompt behavior, and
-predictable reconnect handling on hardware.
+configuration, flash workflow, USB CDC enumeration, prompt behavior,
+deterministic command-runtime behavior, and predictable reconnect handling on
+hardware.
 
 ## Repository Layout
 
@@ -150,11 +151,45 @@ Expected:
 
 Type a complete line and press Enter.
 
+Try:
+
+```text
+ping
+```
+
 Expected:
 
 - The firmware remains responsive
-- The console returns a deterministic placeholder response because parser,
-  registry, dispatch, and real built-in commands are not implemented yet
+- The console returns:
+
+```text
+ok
+pong
+```
+
+- The `rp>` prompt returns for the next line
+
+Try:
+
+```text
+help
+```
+
+Expected:
+
+- The console lists the currently registered validation commands
+- The output still begins with `ok`
+- The `rp>` prompt returns for the next line
+
+Try an unknown command such as:
+
+```text
+missing
+```
+
+Expected:
+
+- The console returns an explicit `err: unknown command: missing`
 - The `rp>` prompt returns for the next line
 
 Close the terminal session and reopen it.
@@ -170,11 +205,6 @@ Expected:
 
 The following remain out of scope for the current USB CDC bring-up feature:
 
-- `cli-core`
 - `builtin-commands`
-- CLI parser
-- Command registry
-- Command dispatch
-- Real command execution
-- `help` and other built-in commands
+- Broad operational command inventory beyond the validation runtime commands
 - Additional transports such as UART
